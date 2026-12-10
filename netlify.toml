@@ -1,0 +1,8 @@
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/s/*"
+  to = "/.netlify/functions/share"
+  status = 200
+  force = true

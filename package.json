@@ -1,0 +1,7 @@
+{
+  "name": "bb-fotogram-site",
+  "private": true,
+  "dependencies": {
+    "jimp": "^0.22.12"
+  }
+}
