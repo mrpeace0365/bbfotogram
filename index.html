@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Bb's Fotogram</title>
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#123a52">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fotogram">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxMjNhNTIiLz48dGV4dCB4PSIzMSIgeT0iNDQiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXdlaWdodD0iODAwIiBmb250LXNpemU9IjM0IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBsZXR0ZXItc3BhY2luZz0iLTEiPjx0c3BhbiBmaWxsPSIjZmZmZmZmIj5CPC90c3Bhbj48dHNwYW4gZmlsbD0iIzRmYjBmNSI+YjwvdHNwYW4+PC90ZXh0Pjwvc3ZnPg==">
 <style>
   :root {
@@ -1600,8 +1600,12 @@ async function disablePushNotifications() {
 // kayıtlı cihazlarına gerçek bir push gönderir. Kullanıcının hiç cihazı kayıtlı
 // değilse (push açmamışsa) sunucu tarafı zaten sessizce hiçbir şey yapmaz.
 // Bu çağrı akışı bloklamaz — başarısız olursa sadece konsola log düşer.
+// Sunucu fonksiyonlarının (paylaşım önizlemesi, link önizleme, push) çalıştığı Netlify adresi.
+// Uygulama GitHub Pages'te olsa bile bu fonksiyonlar Netlify'da kalmalıdır.
+const FUNCTIONS_BASE = "https://bbfotogram.netlify.app";
+
 function sendPushNotification(toUid, title, body, data) {
-  fetch("/.netlify/functions/send-push", {
+  fetch(`${FUNCTIONS_BASE}/.netlify/functions/send-push`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ toUid, title, body, data: data || {} })
@@ -3611,7 +3615,14 @@ function buildPostShareUrl(postId) {
   // (örn. görselsiz bir önizlemeyle) önbelleğe almış olma ihtimaline karşı her paylaşımda
   // farklı bir URL üretip önbelleği atlatmak için eklenir; /s/ fonksiyonu bu parametreyi
   // görmezden gelir, gönderi kimliğini yol (path) kısmından okur.
-  return `${window.location.origin}/s/${encodeURIComponent(postId)}?v=${Date.now().toString(36)}`;
+  const base = FUNCTIONS_BASE || window.location.origin;
+  let url = `${base}/s/${encodeURIComponent(postId)}?v=${Date.now().toString(36)}`;
+  // Uygulama Netlify dışında (örn. GitHub Pages) barındırılıyorsa, tıklayan kişinin
+  // doğru adrese yönlendirilmesi için uygulamanın kendi adresi de eklenir.
+  if (FUNCTIONS_BASE && FUNCTIONS_BASE !== window.location.origin) {
+    url += `&app=${encodeURIComponent(window.location.origin + window.location.pathname.replace(/\/[^/]*$/, ""))}`;
+  }
+  return url;
 }
 
 function openShareSheet(post, id) {
@@ -4354,7 +4365,7 @@ function openUploadModal() {
     const seq = ++linkPreviewRequestSeq;
     linkPreviewArea.innerHTML = `<div class="link-preview-loading">Önizleme getiriliyor...</div>`;
     try {
-      const res = await fetch(`/.netlify/functions/link-preview?url=${encodeURIComponent(normalized)}`);
+      const res = await fetch(`${FUNCTIONS_BASE}/.netlify/functions/link-preview?url=${encodeURIComponent(normalized)}`);
       const data = await res.json();
       if (seq !== linkPreviewRequestSeq) return; // bu sırada kullanıcı linki değiştirmiş, eski cevabı yok say
       if (!res.ok || data.error) throw new Error(data.error || "Önizleme alınamadı.");
@@ -5197,7 +5208,7 @@ document.getElementById("homeLogoBtn").onclick = goHome;
 /* ---------------- PWA: SERVICE WORKER KAYDI ---------------- */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   });
 }
 </script>

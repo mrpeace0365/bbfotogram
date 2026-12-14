@@ -26,8 +26,8 @@ try {
     const data = payload.data || {};
     self.registration.showNotification(title, {
       body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: self.registration.scope + "icons/icon-192.png",
+      badge: self.registration.scope + "icons/icon-192.png",
       data
     });
   });
@@ -38,8 +38,8 @@ try {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
-  let targetUrl = "/";
-  if (data.postId) targetUrl = `/?post=${encodeURIComponent(data.postId)}`;
+  let targetUrl = self.registration.scope;
+  if (data.postId) targetUrl = self.registration.scope + `?post=${encodeURIComponent(data.postId)}`;
 
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
