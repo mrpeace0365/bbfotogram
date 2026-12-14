@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Bb's Fotogram</title>
+<meta name="description" content="Bb's Fotogram - fotoğraf, video ve haber paylaşım topluluğu">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bb's Fotogram">
+<meta property="og:title" content="Bb's Fotogram">
+<meta property="og:description" content="Fotoğraf, video ve haber paylaşım topluluğu. Katıl ve paylaş!">
+<meta property="og:image" content="https://mrpeace0365.github.io/bbfotogram/icons/icon-512.png">
+<meta property="og:url" content="https://mrpeace0365.github.io/bbfotogram/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://mrpeace0365.github.io/bbfotogram/icons/icon-512.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#123a52">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1600,16 +1609,9 @@ async function disablePushNotifications() {
 // kayıtlı cihazlarına gerçek bir push gönderir. Kullanıcının hiç cihazı kayıtlı
 // değilse (push açmamışsa) sunucu tarafı zaten sessizce hiçbir şey yapmaz.
 // Bu çağrı akışı bloklamaz — başarısız olursa sadece konsola log düşer.
-// Sunucu fonksiyonlarının (paylaşım önizlemesi, link önizleme, push) çalıştığı Netlify adresi.
-// Uygulama GitHub Pages'te olsa bile bu fonksiyonlar Netlify'da kalmalıdır.
-const FUNCTIONS_BASE = "https://bbfotogram.netlify.app";
-
-function sendPushNotification(toUid, title, body, data) {
-  fetch(`${FUNCTIONS_BASE}/.netlify/functions/send-push`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ toUid, title, body, data: data || {} })
-  }).catch(err => console.error("Push gönderilemedi:", err));
+function sendPushNotification() {
+  // GitHub Pages sunucu kodu çalıştıramadığı için arka plan (push) bildirimi gönderilmez;
+  // uygulama içi bildirim çanı (Firestore) çalışmaya devam eder.
 }
 
 function pushTextForNotification(type, fromUsername, text) {
@@ -3199,13 +3201,6 @@ function openProfileModal() {
             <input type="file" id="profilePhotoInput" accept="image/*" class="hidden">
             ${currentUser.photoUrl ? `<button class="profile-photo-remove" id="removePhotoBtn">Fotoğrafı Kaldır</button>` : ""}
           </div>
-          <div class="push-toggle-row">
-            <span class="push-toggle-label">${ICONS.bell} Push Bildirimleri</span>
-            <label class="toggle-switch">
-              <input type="checkbox" id="pushToggleInput" ${isPushEnabledOnThisDevice() ? "checked" : ""}>
-              <span class="slider"></span>
-            </label>
-          </div>
           <div class="feed-tabs" id="profileTabs">
             <button class="feed-tab active" data-tab="followers">Takipçiler</button>
             <button class="feed-tab" data-tab="following">Takip Edilenler</button>
@@ -3233,17 +3228,6 @@ function openProfileModal() {
   };
   const removeBtn = document.getElementById("removePhotoBtn");
   if (removeBtn) removeBtn.onclick = removeProfilePhoto;
-  document.getElementById("pushToggleInput").onchange = async (e) => {
-    const checkbox = e.target;
-    checkbox.disabled = true;
-    if (checkbox.checked) {
-      const ok = await enablePushNotifications();
-      if (!ok) checkbox.checked = false;
-    } else {
-      await disablePushNotifications();
-    }
-    checkbox.disabled = false;
-  };
   document.querySelectorAll("#profileTabs .feed-tab").forEach(btn => {
     btn.onclick = () => {
       document.querySelectorAll("#profileTabs .feed-tab").forEach(b => b.classList.toggle("active", b === btn));
@@ -3609,20 +3593,10 @@ function closeLightbox() {
 
 /* ---------------- PAYLAŞ (WhatsApp / Sosyal Medya / Bağlantı) ---------------- */
 function buildPostShareUrl(postId) {
-  // /s/{id} rotası, bir Netlify Function üzerinden fotoğraf önizlemesi (Open Graph) içeren
-  // bir ara sayfa döner; gerçek kullanıcıyı ise anında ?post={id} ile uygulamaya yönlendirir.
-  // Sonundaki ?v=... parametresi, WhatsApp gibi uygulamaların aynı linki daha önce
-  // (örn. görselsiz bir önizlemeyle) önbelleğe almış olma ihtimaline karşı her paylaşımda
-  // farklı bir URL üretip önbelleği atlatmak için eklenir; /s/ fonksiyonu bu parametreyi
-  // görmezden gelir, gönderi kimliğini yol (path) kısmından okur.
-  const base = FUNCTIONS_BASE || window.location.origin;
-  let url = `${base}/s/${encodeURIComponent(postId)}?v=${Date.now().toString(36)}`;
-  // Uygulama Netlify dışında (örn. GitHub Pages) barındırılıyorsa, tıklayan kişinin
-  // doğru adrese yönlendirilmesi için uygulamanın kendi adresi de eklenir.
-  if (FUNCTIONS_BASE && FUNCTIONS_BASE !== window.location.origin) {
-    url += `&app=${encodeURIComponent(window.location.origin + window.location.pathname.replace(/\/[^/]*$/, ""))}`;
-  }
-  return url;
+  // Uygulama GitHub Pages'te statik olarak barındırıldığı için paylaşım linki doğrudan
+  // uygulamanın ?post={id} adresidir (gönderiye kaydırır ve vurgular).
+  const base = window.location.origin + window.location.pathname;
+  return `${base}?post=${encodeURIComponent(postId)}`;
 }
 
 function openShareSheet(post, id) {
@@ -4356,6 +4330,46 @@ function openUploadModal() {
     `;
   }
 
+  // Link önizleme tamamen tarayıcıdan çalışır (GitHub Pages'te sunucu yok):
+  // YouTube için noembed + standart küçük resim, diğer siteler için microlink.io (ücretsiz, CORS açık).
+  function youTubeIdOf(u) {
+    try {
+      const h = u.hostname.replace(/^www\.|^m\./, "");
+      if (h === "youtu.be") return u.pathname.slice(1).split("/")[0] || "";
+      if (h === "youtube.com") {
+        if (u.pathname === "/watch") return u.searchParams.get("v") || "";
+        const m = u.pathname.match(/^\/(shorts|embed|live)\/([^/?]+)/);
+        if (m) return m[2];
+      }
+    } catch (e) {}
+    return "";
+  }
+  async function fetchLinkPreviewData(url) {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    const ytId = youTubeIdOf(u);
+    if (ytId) {
+      let title = "YouTube videosu", channel = "YouTube";
+      try {
+        const r = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`);
+        const d = await r.json();
+        if (d && d.title) { title = d.title; channel = d.author_name || "YouTube"; }
+      } catch (e) {}
+      return { url, title, description: channel, image: `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`, siteName: "YouTube" };
+    }
+    const r = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`);
+    const j = await r.json();
+    if (j.status !== "success" || !j.data) throw new Error("Önizleme alınamadı.");
+    const d = j.data;
+    return {
+      url: d.url || url,
+      title: d.title || host,
+      description: d.description || "",
+      image: (d.image && d.image.url) || (d.logo && d.logo.url) || "",
+      siteName: d.publisher || host
+    };
+  }
+
   async function fetchAndRenderLinkPreview(raw) {
     if (!raw) { selectedLinkPreview = null; linkPreviewArea.innerHTML = ""; updateUploadSubmitState(); return; }
     let normalized = raw;
@@ -4365,10 +4379,8 @@ function openUploadModal() {
     const seq = ++linkPreviewRequestSeq;
     linkPreviewArea.innerHTML = `<div class="link-preview-loading">Önizleme getiriliyor...</div>`;
     try {
-      const res = await fetch(`${FUNCTIONS_BASE}/.netlify/functions/link-preview?url=${encodeURIComponent(normalized)}`);
-      const data = await res.json();
+      const data = await fetchLinkPreviewData(normalized);
       if (seq !== linkPreviewRequestSeq) return; // bu sırada kullanıcı linki değiştirmiş, eski cevabı yok say
-      if (!res.ok || data.error) throw new Error(data.error || "Önizleme alınamadı.");
       selectedLinkPreview = data;
       if (data.fallback) toast("Sayfa bilgisi tam alınamadı, yine de paylaşabilirsin.");
       renderLinkPreview();

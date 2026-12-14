@@ -75,12 +75,11 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  // Sadece GET isteklerine dokunulur; Firestore/Storage/Netlify Functions çağrılarına
+  // Sadece GET isteklerine dokunulur; Firestore/Storage/diğer çağrılarına
   // müdahale edilmez (her zaman doğrudan ağdan gitmeleri gerekir).
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/.netlify/")) return;
 
   event.respondWith(
     fetch(req)
